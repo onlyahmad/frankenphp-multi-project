@@ -1,40 +1,104 @@
 {
-    frankenphp
-    order php_server before file_server
-    auto_https off
-    admin off
+	frankenphp
+
+	order php_server before file_server
+
+	auto_https off
+	admin off
+
+	metrics
 }
 
-# Snippet umum
+########################################################################
+# Common Configuration
+########################################################################
+
 (common) {
-    encode zstd gzip
 
-    @static {
-        path *.ico *.css *.js *.gif *.webp *.avif *.jpg *.jpeg *.png *.svg *.woff *.woff2 *.ttf *.eot
-    }
+	encode zstd gzip
 
-    header @static Cache-Control "public, max-age=31536000, immutable"
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 50MiB
+			roll_keep 14
+			roll_keep_for 720h
+		}
 
-    header {
-        X-Frame-Options "DENY"
-        Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; frame-ancestors 'none'"
-        X-Content-Type-Options "nosniff"
-        Cache-Control "no-store, no-cache, must-revalidate"
-        Pragma "no-cache"
-        Referrer-Policy "strict-origin-when-cross-origin"
-        Permissions-Policy "geolocation=(), microphone=(), camera=()"
-        -X-Powered-By
-    }
+		format json
+	}
 
-    @hidden {
-        path_regexp hidden ^/(\.|_.*|.*\.(env|git|log|sql|sqlite|json|yml|yaml|lock|htaccess|htpasswd|phar)$)
-    }
+	####################################################
+	# Security Headers
+	####################################################
 
-    respond @hidden 404
+	header {
 
-    php_server
-    file_server
+		-Server
+		-X-Powered-By
+
+		X-Frame-Options DENY
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+
+		Cache-Control "no-store, no-cache, must-revalidate"
+		Pragma "no-cache"
+	}
+
+	####################################################
+	# Static Cache
+	####################################################
+
+	@static {
+		path *.css *.js *.mjs *.jpg *.jpeg *.png *.gif *.svg *.ico *.woff *.woff2 *.ttf *.eot *.webp *.avif
+	}
+
+	header @static Cache-Control "public,max-age=31536000,immutable"
+
+	####################################################
+	# Block HTTP Method
+	####################################################
+
+	@bad {
+		method TRACE TRACK CONNECT
+	}
+
+	respond @bad 405
+
+	####################################################
+	# Block Hidden Files
+	####################################################
+
+	@hidden {
+		path_regexp hidden ^/(\.|_.*)
+	}
+
+	respond @hidden 404
+
+	####################################################
+	# Block Sensitive Files
+	####################################################
+
+	@sensitive {
+		path_regexp sensitive (?i).*(\.env|artisan|composer\.(json|lock)|package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Dockerfile|docker-compose.*|README.*|LICENSE.*|phpunit\.xml|vite\.config.*|webpack.*|tailwind.*|tsconfig.*|\.git.*)$
+	}
+
+	respond @sensitive 404
+
+	####################################################
+	# Laravel
+	####################################################
+
+	try_files {path} {path}/ /index.php?{query}
+
+	php_server
+
+	file_server {
+		hide .git
+		hide .env
+	}
 }
+
 
 # ksb-maju
 http://:8888 {
