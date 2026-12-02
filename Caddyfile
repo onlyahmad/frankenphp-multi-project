@@ -18,16 +18,8 @@ http://:8888 {
     }
     header @static Cache-Control "public, max-age=31536000, immutable"
 
-    header {
-        X-Frame-Options "DENY"
-        Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; frame-ancestors 'none'"
-        X-Content-Type-Options "nosniff"
-        Cache-Control "no-store, no-cache, must-revalidate"
-        Pragma "no-cache"
-        Referrer-Policy "strict-origin-when-cross-origin"
-        Permissions-Policy "geolocation=(), microphone=(), camera=()"
-        -X-Powered-By
-    }
+		format json
+	}
 
     php_server
     file_server
