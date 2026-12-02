@@ -2,15 +2,13 @@ services:
   app:
     container_name: frankenphp
     image: docker.io/1510520140/franken-php8.2
-    ports:
-      - "8888:8888"   # ksb-maju
-      - "8989:8989"   # be-ppid-pembantu
-      - "9090:9090"   # e-office
+    # No host ports: only Traefik (service below) is exposed on :80.
     volumes:
       # Project directories (auto-generated)
       - ./html/ksb-maju:/srv/ksb-maju:rw,z
-      - ./html/be-ppid-pembantu/html:/srv/be-ppid-pembantu:rw,z
+      - ./html/be-ppid-pembantu:/srv/be-ppid-pembantu:rw,z
       - ./html/e-office:/srv/e-office:rw,z
+      - ./html/bp2mi:/srv/bp2mi:rw,z
       # Config files
       - ./.docker/php/php.ini:/usr/local/etc/php/php.ini:ro
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
@@ -33,7 +31,7 @@ services:
       - database
 
     environment:
-      SERVER_NAME: "http://:8888, http://:8989, http://:9090"
+      SERVER_NAME: "http://:8888, http://:8989, http://:9090, http://:9092"
 
     depends_on:
       - redis
@@ -44,18 +42,48 @@ services:
           memory: 1g
           cpus: "0.5"
 
+  traefik:
+    container_name: traefik-frankenphp
+    image: docker.io/library/traefik:v3
+    command:
+      - --configFile=/etc/traefik/traefik.yml
+    ports:
+      # Rootless Podman cannot bind <1024 unless
+      # net.ipv4.ip_unprivileged_port_start <= 80.
+      # Set TRAEFIK_HTTP_PORT=8088 in .env as a temporary fallback.
+      - "${TRAEFIK_HTTP_PORT:-80}:80"     # redirects to HTTPS
+      - "${TRAEFIK_HTTPS_PORT:-443}:443"  # TLS entrypoint
+    volumes:
+      - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro,z
+      - ./traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro,z
+      - ./traefik/certs:/etc/traefik/certs:ro,z
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    networks:
+      - backend
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.25"
+
   mysql:
     container_name: mysql-frankenphp
     image: docker.io/library/mysql:8.0.36
     command:
       - --sort_buffer_size=67108864
     environment:
-      MYSQL_ROOT_PASSWORD: passwordfrankenphp!
-      MYSQL_USER: user
-      MYSQL_PASSWORD: passwordfrankenphp@
-    # Do not expose internal database port to host in production
-    # ports:
-    #   - "3306:3306"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}"
+      MYSQL_USER: "${MYSQL_USER:-user}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?set MYSQL_PASSWORD in .env}"
+    # Bind to loopback only; the app reaches MySQL over the database network
+    ports:
+      - "127.0.0.1:3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     restart: unless-stopped
@@ -76,7 +104,7 @@ services:
       redis-server
       --appendonly yes
       --replica-read-only no
-      --requirepass yourredispasswordfrankenphp
+      --requirepass ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
     # Do not expose internal redis port to host in production
     # ports:
     #   - "127.0.0.1:6377:6379"
@@ -104,8 +132,8 @@ services:
       - "127.0.0.1:8080:80"
     environment:
       PMA_HOST: mysql
-      PMA_USER: root
-      PMA_PASSWORD: passwordfrankenphp!
+      # No PMA_USER/PMA_PASSWORD on purpose: log in manually instead of
+      # auto-login as MySQL root.
       UPLOAD_LIMIT: 500M
     depends_on:
       - mysql

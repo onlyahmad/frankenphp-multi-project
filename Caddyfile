@@ -1,18 +1,21 @@
 {
-    frankenphp
+    frankenphp {
+        num_threads 4
+    }
     order php_server before file_server
     auto_https off
     admin off
 }
 
-# Snippet umum
-(common) {
-    encode zstd gzip
+# ksb-maju -> port 8888
+http://:8888 {
+    root * /srv/ksb-maju/public
+    encode zstd gzip br
 
+    # Optimasi Kecepatan: Caching Static Assets
     @static {
-        path *.ico *.css *.js *.gif *.webp *.avif *.jpg *.jpeg *.png *.svg *.woff *.woff2 *.ttf *.eot
+        path *.ico *.css *.js *.gif *.webp *.avif *.jpg *.jpeg *.png *.svg *.woff *.woff2
     }
-
     header @static Cache-Control "public, max-age=31536000, immutable"
 
     header {
@@ -26,30 +29,109 @@
         -X-Powered-By
     }
 
-    @hidden {
-        path_regexp hidden ^/(\.|_.*|.*\.(env|git|log|sql|sqlite|json|yml|yaml|lock|htaccess|htpasswd|phar)$)
-    }
+    php_server
+    file_server
 
+    @hidden {
+        path_regexp hidden ^/(\.|_.*|.*\.(env|git|log|sql|sqlite|json|yml|lock|htaccess|htpasswd|phar)$)
+    }
     respond @hidden 404
+}
+
+# be-ppid-pembantu -> port 8989
+http://:8989 {
+    root * /srv/be-ppid-pembantu/public
+    encode zstd gzip br
+
+    # Optimasi Kecepatan: Caching Static Assets
+    @static {
+        path *.ico *.css *.js *.gif *.webp *.avif *.jpg *.jpeg *.png *.svg *.woff *.woff2
+    }
+    header @static Cache-Control "public, max-age=31536000, immutable"
+
+    header {
+        X-Frame-Options "DENY"
+        Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; frame-ancestors 'none'"
+        X-Content-Type-Options "nosniff"
+        Cache-Control "no-store, no-cache, must-revalidate"
+        Pragma "no-cache"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "geolocation=(), microphone=(), camera=()"
+        -X-Powered-By
+    }
 
     php_server
     file_server
+
+    @hidden {
+        path_regexp hidden ^/(\.|_.*|.*\.(env|git|log|sql|sqlite|json|yml|lock|htaccess|htpasswd|phar)$)
+    }
+    respond @hidden 404
 }
 
-# ksb-maju
-http://:8888 {
-    root * /srv/ksb-maju/public
-    import common
-}
-
-# be-ppid-pembantu
-http://:8989 {
-    root * /srv/be-ppid-pembantu/public
-    import common
-}
-
-# e-office
+# e-office -> port 9090
 http://:9090 {
     root * /srv/e-office/public
-    import common
+    encode zstd gzip br
+
+    # Optimasi Kecepatan: Caching Static Assets
+    @static {
+        path *.ico *.css *.js *.gif *.webp *.avif *.jpg *.jpeg *.png *.svg *.woff *.woff2
+    }
+    header @static Cache-Control "public, max-age=31536000, immutable"
+
+    header {
+        X-Frame-Options "DENY"
+        Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; frame-ancestors 'none'"
+        X-Content-Type-Options "nosniff"
+        Cache-Control "no-store, no-cache, must-revalidate"
+        Pragma "no-cache"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "geolocation=(), microphone=(), camera=()"
+        -X-Powered-By
+    }
+
+    php_server
+    file_server
+
+    @hidden {
+        path_regexp hidden ^/(\.|_.*|.*\.(env|git|log|sql|sqlite|json|yml|lock|htaccess|htpasswd|phar)$)
+    }
+    respond @hidden 404
 }
+
+# bp2mi -> port 9092
+http://:9092 {
+    root * /srv/bp2mi
+    encode zstd gzip br
+
+    # Optimasi Kecepatan: Caching Static Assets
+    @static {
+        path *.ico *.css *.js *.gif *.webp *.avif *.jpg *.jpeg *.png *.svg *.woff *.woff2
+    }
+    header @static Cache-Control "public, max-age=31536000, immutable"
+
+    header {
+        X-Frame-Options "DENY"
+        Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; frame-ancestors 'none'"
+        X-Content-Type-Options "nosniff"
+        Cache-Control "no-store, no-cache, must-revalidate"
+        Pragma "no-cache"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "geolocation=(), microphone=(), camera=()"
+        -X-Powered-By
+    }
+
+    php_server
+    file_server
+
+    @hidden {
+        path_regexp hidden ^/(\.|_.*|.*\.(env|git|log|sql|sqlite|json|yml|lock|htaccess|htpasswd|phar)$)
+    }
+    respond @hidden 404
+    @internal {
+        path /application/* /system/* /user_guide/* /tests/*
+    }
+    respond @internal 404
+}
+

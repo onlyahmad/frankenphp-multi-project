@@ -1,0 +1,38 @@
+# Traefik static configuration.
+# Routing itself lives in dynamic.yml (file provider) so we do not have to
+# expose the Podman socket to the proxy container.
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+log:
+  level: INFO
+
+accessLog: {}
+
+api:
+  dashboard: true
+  # Dashboard is only reachable through the traefik.localhost router below,
+  # never on a plain published port.
+  insecure: false
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      # PHP backends read X_Auth_User as X-Auth-User: drop header aliases that
+      # could spoof identity/authorization headers.
+      aliasHeadersStrategy: delete
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+  websecure:
+    address: ":443"
+    http:
+      aliasHeadersStrategy: delete
+
+providers:
+  file:
+    filename: /etc/traefik/dynamic.yml
+    watch: true

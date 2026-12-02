@@ -1,0 +1,8 @@
+.env
+!.env.example
+traefik/certs/
+.docker
+.kiro
+Antigravity-x64
+html
+logs
